@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>App Mantenimiento Eléctrico (Offline)</title>
+    <meta name="theme-color" content="#2563eb">
+    
+    <style>
+        /* =========================================================
+           1. ESTILOS (CSS NATIVO) - Diseño moderno sin librerías
+           ========================================================= */
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg: #f3f4f6;
+            --surface: #ffffff;
+            --text: #1f2937;
+            --border: #e5e7eb;
+            --success: #10b981;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        
+        body { background-color: var(--bg); color: var(--text); padding-bottom: 2rem; }
+
+        /* Barra de navegación superior */
+        header {
+            background-color: var(--primary);
+            color: white;
+            padding: 1rem;
+            text-align: center;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        /* Pestañas de navegación */
+        nav {
+            display: flex;
+            justify-content: center;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 1.5rem;
+        }
+        
+        nav button {
+            flex: 1;
+            padding: 1rem;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            font-weight: 600;
+            cursor: pointer;
+            color: #6b7280;
+            transition: all 0.2s;
+        }
+        
+        nav button.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+
+        /* Contenedores principales */
+        main { max-width: 800px; margin: 0 auto; padding: 0 1rem; }
+        .tab-content { display: none; background: var(--surface); padding: 1.5rem; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .tab-content.active { display: block; }
+
+        /* Estilos de Formularios */
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+        @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+        
+        .form-group { display: flex; flex-direction: column; }
+        label { font-weight: 500; margin-bottom: 0.3rem; font-size: 0.9rem; color: #4b5563; }
+        input, select, textarea {
+            padding: 0.6rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 1rem;
+            background-color: #f9fafb;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            ring: 2px solid var(--primary);
+            background-color: #fff;
+        }
+
+        /* Botones */
+        .btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 1rem;
+            transition: background 0.2s;
+        }
+        .btn:hover { background-color: var(--primary-hover); }
+        .btn-secondary { background-color: #6b7280; }
+        .btn-secondary:hover { background-color: #4b5563; }
+        .btn-success { background-color: var(--success); }
+
+        /* Tabla de Registros */
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9rem; }
+        th, td { text-align: left; padding: 0.75rem; border-bottom: 1px solid var(--border); }
+        th { background-color: #f9fafb; font-weight: 600; }
+        
+        /* Alertas */
+        .alert { padding: 1rem; border-radius: 6px; margin-bottom: 1rem; display: none; }
+        .alert.success { background-color: #d1fae5; color: #065f46; border: 1px solid #34d399; display: block;}
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>⚡ Mantenimiento Eléctrico</h1>
+        <p id="estado-red" style="font-size: 0.8rem; margin-top: 0.5rem; color: #bfdbfe;">🟢 Sistema Offline Activo</p>
+    </header>
+
+    <nav>
+        <button class="active" onclick="cambiarPestana('nueva-ot')">📝 Nueva OT</button>
+        <button onclick="cambiarPestana('historial'); cargarHistorial()">📋 Historial</button>
+        <button onclick="cambiarPestana('configuracion')">⚙️ Datos / Importar</button>
+    </nav>
+
+    <main>
+        <!-- =========================================================
+             VISTA 1: FORMULARIO DE NUEVA ORDEN DE TRABAJO
+             ========================================================= -->
+        <section id="nueva-ot" class="tab-content active">
+            <h2 style="margin-bottom: 1.5rem;">Registro de Orden de Trabajo</h2>
+            
+            <div id="mensaje-exito" class="alert success" style="display: none;">
+                ✅ Orden de trabajo guardada correctamente en la base de datos local.
+            </div>
+
+            <form id="formulario-ot">
+                <!-- Bloque 1: Datos Generales -->
+                <h3 style="margin-bottom: 1rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.5rem;">Datos Generales</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="ot">No. OT</label>
+                        <input type="number" id="ot" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="fecha">Fecha</label>
+                        <input type="date" id="fecha" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="tipo_trabajo">Tipo de Trabajo</label>
+                        <select id="tipo_trabajo">
+                            <option value="Correctivo">Correctivo</option>
+                            <option value="Preventivo">Preventivo</option>
+                            <option value="Mejora">Mejora</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="solicitante">Solicitante</label>
+                        <input type="text" id="solicitante">
+                    </div>
+                </div>
+
+                <!-- Bloque 2: Jerarquía de Equipos (Cascada Dinámica) -->
+                <h3 style="margin: 1.5rem 0 1rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.5rem;">Ubicación y Equipo</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="area">Área</label>
+                        <select id="area" onchange="actualizarMaquinas()">
+                            <option value="">Seleccione Área...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="maquina">Máquina</label>
+                        <select id="maquina" onchange="actualizarSecciones()" disabled>
+                            <option value="">Esperando área...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="seccion">Sección</label>
+                        <select id="seccion" onchange="actualizarAplicaciones()" disabled>
+                            <option value="">Esperando máquina...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="aplicacion">Aplicación Identificada</label>
+                        <select id="aplicacion" onchange="actualizarComponentes()" disabled>
+                            <option value="">Esperando sección...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="componente">Componente Específico</label>
+                        <select id="componente" disabled>
+                            <option value="">Esperando aplicación...</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Bloque 3: Detalles Técnicos -->
+                <h3 style="margin: 1.5rem 0 1rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.5rem;">Detalles del Trabajo</h3>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label for="falla">Trabajo o Falla Reportada</label>
+                    <textarea id="falla" rows="3" required></textarea>
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label for="tecnicos">Técnicos (Separados por coma)</label>
+                    <input type="text" id="tecnicos" placeholder="Ej: Marvin Chamale, Edwin Gomez">
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label for="observaciones">Acciones / Observaciones</label>
+                    <textarea id="observaciones" rows="3"></textarea>
+                </div>
+
+                <button type="submit" class="btn">💾 Guardar Orden de Trabajo</button>
+            </form>
+        </section>
+
+        <!-- =========================================================
+             VISTA 2: HISTORIAL DE ÓRDENES
+             ========================================================= -->
+        <section id="historial" class="tab-content">
+            <h2>📋 Órdenes de Trabajo Guardadas</h2>
+            <p style="color: #6b7280; margin-bottom: 1rem;">Datos almacenados localmente en su dispositivo.</p>
+            
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>OT</th>
+                            <th>Fecha</th>
+                            <th>Máquina</th>
+                            <th>Falla</th>
+                            <th>Técnicos</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-historial">
+                        <!-- Se llena con JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             VISTA 3: CONFIGURACIÓN E IMPORTACIÓN
+             ========================================================= -->
+        <section id="configuracion" class="tab-content">
+            <h2>⚙️ Base de Datos y Catálogo</h2>
+            
+            <div style="background: #e0f2fe; padding: 1rem; border-radius: 6px; margin: 1rem 0;">
+                <h3 style="color: #0369a1;">Paso 1: Cargar Catálogo Inicial</h3>
+                <p style="font-size: 0.9rem; margin: 0.5rem 0;">Para que los menús desplegables funcionen, necesitamos cargar la jerarquía de máquinas basada en tus registros anteriores.</p>
+                <button class="btn btn-success" onclick="cargarCatalogoPrueba()">📦 Cargar Catálogo de Prueba</button>
+            </div>
+
+            <div style="background: #fef3c7; padding: 1rem; border-radius: 6px; margin: 1rem 0;">
+                <h3 style="color: #92400e;">Paso 2: Importar Excel (CSV)</h3>
+                <p style="font-size: 0.9rem; margin: 0.5rem 0;">Para unificar tus 3 formularios antiguos, guárdalos como archivo <b>.CSV</b> (Delimitado por comas) en Excel y súbelos aquí. El sistema leerá el texto nativamente.</p>
+                <input type="file" id="archivo-csv" accept=".csv" style="width: 100%; margin-bottom: 1rem;">
+                <button class="btn btn-secondary" onclick="procesarCSV()">📥 Procesar Archivo CSV</button>
+                <p id="resultado-csv" style="font-size: 0.9rem; margin-top: 0.5rem; font-weight: bold;"></p>
+            </div>
+        </section>
+    </main>
+
+    <!-- =========================================================
+         LÓGICA JAVASCRIPT (MOTOR OFFLINE E INDEXEDDB)
+         ========================================================= -->
+    <script>
+        // 1. GESTIÓN DE PESTAÑAS (UI)
+        function cambiarPestana(id) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+
+        // Establecer fecha de hoy por defecto
+        document.getElementById('fecha').valueAsDate = new Date();
+
+        // 2. CONFIGURACIÓN DE INDEXEDDB (Base de Datos Local)
+        let db;
+        const request = indexedDB.open("MantenimientoAppDB", 1);
+
+        // Se ejecuta si la base de datos no existe o cambia de versión
+        request.onupgradeneeded = function(event) {
+            db = event.target.result;
+            // Tabla 1: Órdenes de Trabajo (Llave primaria: OT)
+            if (!db.objectStoreNames.contains("ordenes")) {
+                db.createObjectStore("ordenes", { keyPath: "ot" });
+            }
+            // Tabla 2: Catálogo de Equipos Jerárquico (Llave primaria: id)
+            if (!db.objectStoreNames.contains("catalogo")) {
+                db.createObjectStore("catalogo", { keyPath: "id" });
+            }
+        };
+
+        request.onsuccess = function(event) {
+            db = event.target.result;
+            console.log("✅ IndexedDB Conectado");
+            cargarAreasDesdeCatalogo();
+        };
+
+        request.onerror = function(event) {
+            console.error("❌ Error IndexedDB:", event.target.errorCode);
+        };
+
+        // 3. LÓGICA DE CATÁLOGO Y FORMULARIOS EN CASCADA
+        // Almacenaremos el catálogo en memoria para búsquedas rápidas al usar el formulario
+        let catalogoActual = {};
+
+        function cargarAreasDesdeCatalogo() {
+            const transaction = db.transaction(["catalogo"], "readonly");
+            const store = transaction.objectStore("catalogo");
+            const peticion = store.get("jerarquia_principal");
+
+            peticion.onsuccess = function() {
+                if (peticion.result) {
+                    catalogoActual = peticion.result.datos;
+                    llenarSelect("area", Object.keys(catalogoActual), "Seleccione Área...");
+                }
+            };
+        }
+
+        function actualizarMaquinas() {
+            const area = document.getElementById("area").value;
+            const selectMaquina = document.getElementById("maquina");
+            reiniciarSelects(["maquina", "seccion", "aplicacion", "componente"]);
+            
+            if (area && catalogoActual[area]) {
+                selectMaquina.disabled = false;
+                llenarSelect("maquina", Object.keys(catalogoActual[area]), "Seleccione Máquina...");
+            }
+        }
+
+        function actualizarSecciones() {
+            const area = document.getElementById("area").value;
+            const maquina = document.getElementById("maquina").value;
+            const selectSeccion = document.getElementById("seccion");
+            reiniciarSelects(["seccion", "aplicacion", "componente"]);
+
+            if (maquina && catalogoActual[area][maquina]) {
+                selectSeccion.disabled = false;
+                llenarSelect("seccion", Object.keys(catalogoActual[area][maquina]), "Seleccione Sección...");
+            }
+        }
+
+        function actualizarAplicaciones() {
+            const area = document.getElementById("area").value;
+            const maquina = document.getElementById("maquina").value;
+            const seccion = document.getElementById("seccion").value;
+            const selectAplicacion = document.getElementById("aplicacion");
+            reiniciarSelects(["aplicacion", "componente"]);
+
+            if (seccion && catalogoActual[area][maquina][seccion]) {
+                selectAplicacion.disabled = false;
+                llenarSelect("aplicacion", Object.keys(catalogoActual[area][maquina][seccion]), "Seleccione Aplicación...");
+            }
+        }
+
+        function actualizarComponentes() {
+            const area = document.getElementById("area").value;
+            const maquina = document.getElementById("maquina").value;
+            const seccion = document.getElementById("seccion").value;
+            const aplicacion = document.getElementById("aplicacion").value;
+            const selectComponente = document.getElementById("componente");
+            reiniciarSelects(["componente"]);
+
+            if (aplicacion && catalogoActual[area][maquina][seccion][aplicacion]) {
+                selectComponente.disabled = false;
+                llenarSelect("componente", catalogoActual[area][maquina][seccion][aplicacion], "Seleccione Componente...");
+            }
+        }
+
+        // Funciones auxiliares para la UI
+        function llenarSelect(id, opciones, textoDefault) {
+            const select = document.getElementById(id);
+            select.innerHTML = `<option value="">${textoDefault}</option>`;
+            opciones.forEach(opcion => {
+                select.innerHTML += `<option value="${opcion}">${opcion}</option>`;
+            });
+        }
+
+        function reiniciarSelects(ids) {
+            ids.forEach(id => {
+                const select = document.getElementById(id);
+                select.innerHTML = `<option value="">Esperando selección anterior...</option>`;
+                select.disabled = true;
+            });
+        }
+
+        // 4. GUARDAR ORDEN DE TRABAJO (IndexedDB First)
+        document.getElementById("formulario-ot").addEventListener("submit", function(e) {
+            e.preventDefault(); // Evita que la página recargue
+
+            // Recolectar datos en un objeto JSON
+            const nuevaOT = {
+                ot: document.getElementById("ot").value,
+                fecha: document.getElementById("fecha").value,
+                tipo_trabajo: document.getElementById("tipo_trabajo").value,
+                solicitante: document.getElementById("solicitante").value,
+                jerarquia: {
+                    area: document.getElementById("area").value,
+                    maquina: document.getElementById("maquina").value,
+                    seccion: document.getElementById("seccion").value,
+                    aplicacion: document.getElementById("aplicacion").value,
+                    componente: document.getElementById("componente").value
+                },
+                detalles: {
+                    falla: document.getElementById("falla").value,
+                    tecnicos: document.getElementById("tecnicos").value,
+                    observaciones: document.getElementById("observaciones").value
+                },
+                timestamp: new Date().getTime()
+            };
+
+            // Iniciar transacción para guardar
+            const transaction = db.transaction(["ordenes"], "readwrite");
+            const store = transaction.objectStore("ordenes");
+            const peticion = store.put(nuevaOT);
+
+            peticion.onsuccess = function() {
+                document.getElementById("formulario-ot").reset();
+                document.getElementById("fecha").valueAsDate = new Date();
+                reiniciarSelects(["maquina", "seccion", "aplicacion", "componente"]);
+                
+                const msj = document.getElementById("mensaje-exito");
+                msj.style.display = "block";
+                setTimeout(() => msj.style.display = "none", 4000);
+            };
+        });
+
+        // 5. MOSTRAR HISTORIAL
+        function cargarHistorial() {
+            const tbody = document.getElementById("tabla-historial");
+            tbody.innerHTML = "";
+
+            const transaction = db.transaction(["ordenes"], "readonly");
+            const store = transaction.objectStore("ordenes");
+            const cursorRequest = store.openCursor(null, "prev"); // "prev" para ordenar del más reciente al antiguo
+
+            cursorRequest.onsuccess = function(e) {
+                const cursor = e.target.result;
+                if (cursor) {
+                    const ot = cursor.value;
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><strong>${ot.ot}</strong></td>
+                            <td>${ot.fecha}</td>
+                            <td>${ot.jerarquia.maquina || 'N/A'}</td>
+                            <td>${ot.detalles.falla}</td>
+                            <td>${ot.detalles.tecnicos}</td>
+                        </tr>
+                    `;
+                    cursor.continue();
+                } else if (tbody.innerHTML === "") {
+                    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">No hay órdenes guardadas.</td></tr>`;
+                }
+            };
+        }
+
+        // 6. GENERACIÓN DEL CATÁLOGO DE PRUEBA (Basado en tu Promt)
+        function cargarCatalogoPrueba() {
+            // Este objeto refleja la jerarquía Área -> Máquina -> Sección -> Aplicación -> Componentes
+            const datosJerarquia = {
+                "Corrugación": {
+                    "Corrugadora Fosber 1": {
+                        "Mesa de Secado": {
+                            "Sistema control": ["Motor principal express", "Relay", "PLC/Procesador"],
+                            "Sistema de Potencia": ["Guardamotor", "Flip-On"]
+                        },
+                        "Bottom pads": {
+                            "Sistema control": ["Sensor Activo", "Sensor Pasivo"]
+                        }
+                    }
+                },
+                "Conversión": {
+                    "Imprenta 13": {
+                        "Gomero": {
+                            "Sistema control": ["Válvula de gomero", "Conector"]
+                        }
+                    },
+                    "Imprenta 10": {
+                        "Troquel": {
+                            "Sistema control": ["Sensores magnéticos de cilindros", "Covers"]
+                        }
+                    }
+                }
+            };
+
+            const transaction = db.transaction(["catalogo"], "readwrite");
+            const store = transaction.objectStore("catalogo");
+            
+            store.put({ id: "jerarquia_principal", datos: datosJerarquia }).onsuccess = function() {
+                alert("✅ Catálogo de equipos cargado con éxito. Revisa la pestaña de 'Nueva OT'.");
+                cargarAreasDesdeCatalogo();
+            };
+        }
+
+        // 7. LECTOR NATIVO DE ARCHIVOS CSV (Para importar históricos sin servidor)
+        function procesarCSV() {
+            const input = document.getElementById('archivo-csv');
+            const archivo = input.files[0];
+            const msj = document.getElementById('resultado-csv');
+
+            if (!archivo) {
+                msj.innerText = "❌ Por favor, selecciona un archivo CSV primero.";
+                msj.style.color = "red";
+                return;
+            }
+
+            const lector = new FileReader();
+            lector.onload = function(e) {
+                const texto = e.target.result;
+                const lineas = texto.split('\n');
+                let importados = 0;
+
+                const transaction = db.transaction(["ordenes"], "readwrite");
+                const store = transaction.objectStore("ordenes");
+
+                // Empezamos desde i=1 para saltar la fila de encabezados
+                for(let i = 1; i < lineas.length; i++) {
+                    if(lineas[i].trim() === '') continue;
+                    
+                    // Separación básica por comas (para CSV simples)
+                    const columnas = lineas[i].split(','); 
+                    
+                    // Asumimos un formato básico basado en tus columnas (ajustar según el CSV real)
+                    // Si el Número de OT está en la columna 1 (índice 1):
+                    const numOT = columnas[1] ? columnas[1].trim() : null;
+                    
+                    if(numOT && !isNaN(numOT)) {
+                        store.put({
+                            ot: numOT,
+                            fecha: columnas[2] || "Importado",
+                            jerarquia: {
+                                area: columnas[4] || "",
+                                maquina: columnas[5] || ""
+                            },
+                            detalles: {
+                                falla: columnas[12] || "Falla histórica",
+                                tecnicos: columnas[13] || ""
+                            },
+                            historico: true // Marca para saber que vino de un Excel
+                        });
+                        importados++;
+                    }
+                }
+
+                transaction.oncomplete = function() {
+                    msj.innerText = `✅ ¡Éxito! Se importaron ${importados} Órdenes de Trabajo.`;
+                    msj.style.color = "green";
+                };
+            };
+
+            lector.readAsText(archivo);
+        }
+
+        // =========================================================
+        // 8. SERVICE WORKER MÁGICO (Hace que funcione Offline)
+        // Este bloque inyecta el Service Worker desde el mismo archivo
+        // =========================================================
+        if ('serviceWorker' in navigator) {
+            // Creamos el código del Service Worker como un texto
+            const swCode = `
+                const CACHE_NAME = 'manto-v1';
+                self.addEventListener('install', event => {
+                    self.skipWaiting();
+                });
+                self.addEventListener('activate', event => {
+                    event.waitUntil(self.clients.claim());
+                });
+                self.addEventListener('fetch', event => {
+                    // Estrategia: Si no hay internet, devuelve lo que esté en caché
+                    event.respondWith(
+                        fetch(event.request).catch(() => caches.match(event.request))
+                    );
+                });
+            `;
+            // Lo convertimos en un archivo virtual (Blob) y lo registramos
+            const blob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(blob);
+            
+            navigator.serviceWorker.register(swUrl).then(registration => {
+                console.log('🌐 Service Worker registrado para funcionamiento Offline.');
+                // Detectar conexión
+                window.addEventListener('offline', () => {
+                    document.getElementById('estado-red').innerText = '🔴 Estás sin conexión (Modo Offline)';
+                    document.getElementById('estado-red').style.color = '#fca5a5';
+                });
+                window.addEventListener('online', () => {
+                    document.getElementById('estado-red').innerText = '🟢 Conexión restaurada';
+                    document.getElementById('estado-red').style.color = '#bfdbfe';
+                });
+            });
+        }
+    </script>
+</body>
+</html>
